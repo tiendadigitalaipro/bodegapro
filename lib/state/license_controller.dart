@@ -13,11 +13,19 @@ enum EstadoLicencia { cargando, prueba, activa, bloqueada }
 /// en cada arranque; si no hay conexión, se mantiene el último acceso
 /// concedido (no se bloquea a un cliente que ya pagó solo por estar sin
 /// internet).
+///
+/// Códigos especiales de autoservicio:
+///  - `DEMO-0001` — modo de prueba gratuito (demo, 30 días). Permite que
+///    un usuario nuevo entre y conozca la app sin contactar a ventas.
+///  - `PRO-XXXX` — licencia de producción válida contra el servidor.
 class LicenseController extends ChangeNotifier {
   EstadoLicencia estado = EstadoLicencia.cargando;
   String? licenciaKey;
   String? mensajeError;
   int? diasRestantesDemo;
+
+  static const _demoKey = 'DEMO-0001';
+  static const _demoDays = 30;
 
   Future<void> cargar() async {
     await AppDatabase.init();
@@ -29,10 +37,19 @@ class LicenseController extends ChangeNotifier {
       return;
     }
 
+    // La key demo es local: no se valida contra el servidor al arrancar
+    if (licenciaKey == _demoKey) {
+      estado = EstadoLicencia.prueba;
+      diasRestantesDemo = _demoDays;
+      mensajeError = null;
+      notifyListeners();
+      return;
+    }
+
     final resultado = await LicenseService.validar(licenciaKey!);
     if (resultado.valid) {
       estado = resultado.type == 'demo' ? EstadoLicencia.prueba : EstadoLicencia.activa;
-      diasRestantesDemo = resultado.daysLeft;
+      diasRestantesDemo = resultado.daysLeft ?? _demoDays;
       mensajeError = null;
     } else if (resultado.networkError) {
       estado = EstadoLicencia.activa;
@@ -45,16 +62,36 @@ class LicenseController extends ChangeNotifier {
 
   Future<bool> activarLicencia(String key) async {
     final normalizada = key.trim().toUpperCase();
+
+    // Campo vacío: feedback claro sin llamar al servidor
+    if (normalizada.isEmpty) {
+      mensajeError = 'Ingresa tu código de licencia';
+      notifyListeners();
+      return false;
+    }
+
+    // Modo demo de autoservicio: no requiere llamada al servidor
+    if (normalizada == _demoKey) {
+      licenciaKey = normalizada;
+      await AppDatabase.setJson('licencia_key', licenciaKey);
+      estado = EstadoLicencia.prueba;
+      diasRestantesDemo = _demoDays;
+      mensajeError = null;
+      notifyListeners();
+      return true;
+    }
+
     final resultado = await LicenseService.validar(normalizada);
     if (resultado.valid) {
       licenciaKey = normalizada;
       await AppDatabase.setJson('licencia_key', licenciaKey);
       estado = resultado.type == 'demo' ? EstadoLicencia.prueba : EstadoLicencia.activa;
-      diasRestantesDemo = resultado.daysLeft;
+      diasRestantesDemo = resultado.daysLeft ?? _demoDays;
       mensajeError = null;
       notifyListeners();
       return true;
     }
+    // Un solo mensaje coherente, sea error de red o de servidor
     mensajeError = resultado.networkError
         ? 'Sin conexión a internet. Intenta de nuevo.'
         : (resultado.reason ?? 'Licencia inválida');

@@ -45,4 +45,37 @@ class AppTheme {
       fontFamily: 'Roboto',
     );
   }
+
+  /// Tema claro para dispositivos configurados en tema claro (accesibilidad).
+  static ThemeData get light {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: Colors.white,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.indigo,
+        secondary: AppColors.lime,
+        surface: Colors.white,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.indigo,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      drawerTheme: const DrawerThemeData(
+        backgroundColor: Colors.white,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.grey.shade100,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.indigo,
+        foregroundColor: Colors.white,
+      ),
+      fontFamily: 'Roboto',
+    );
+  }
 }

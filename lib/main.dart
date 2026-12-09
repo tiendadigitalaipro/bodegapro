@@ -44,6 +44,8 @@ class BodegaProApp extends StatelessWidget {
         title: 'Bodega Pro',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
         home: const AppEntry(),
       ),
     );
